@@ -75,3 +75,54 @@ graph TD
     style Swap_Effect fill:#ff9,stroke:#333,stroke-width:1px
     style Swap_Effect2 fill:#ff9,stroke:#333,stroke-width:1px
 ```
+# implement
+```mermaid
+graph TD
+    %% 定義輸入
+    subgraph Physical_IO [實體硬體介面]
+        BTNS[實體按鈕 上/下/左/右/中]
+        CLK_IN[全域時脈 50MHz]
+    end
+
+    %% 時鐘管理
+    CLK_IN --> ClockDiv[Clock Divider / Timer]
+    ClockDiv -->|掃描時脈| SegDriver
+    ClockDiv -->|1Hz/2Hz| GameEngine
+    ClockDiv -->|動畫速度| PatternDec
+
+    %% 輸入處理
+    BTNS --> BtnReader[ButtonInputReader]
+    BtnReader -->|Clean_Btn_Press| GameEngine
+
+    %% 核心控制模組
+    subgraph Core_Logic [核心處理區]
+        GameEngine[GameEngine / FSM]
+        
+        %% 內部儲存
+        GameEngine --- BoardRegs[(Player Boards 8x8 Regs)]
+        GameEngine --- ShipCounts[reg shipLeftCount]
+    end
+
+    %% 顯示調度 (這是你最需要明白的地方)
+    GameEngine -->|CurrentState| DispMUX{Display Data MUX}
+    
+    BoardRegs -->|棋盤資料| DispMUX
+    PatternDec[PatternDecoder] -->|動畫/字體碼| DispMUX
+    
+    %% 動畫控制
+    GameEngine -->|Start_Anim_Trigger| PatternDec
+    PatternDec -->|Anim_Done_Signal| GameEngine
+
+    %% 輸出模組
+    DispMUX -->|Final_8x8_Data| SegDriver[SevenSegDisplayer]
+    ShipCounts -->|16-bit| LedDisp[LedDisplayer]
+
+    %% 實體輸出
+    SegDriver --> RealSegs[8顆七段顯示器]
+    LedDisp -->|亮燈訊號| RealLEDs[16顆LED]
+
+    %% 樣式美化
+    style GameEngine fill:#f96,stroke:#333,stroke-width:4px
+    style DispMUX fill:#69f,stroke:#333,stroke-width:2px
+    style BoardRegs fill:#fff,stroke:#333
+```
