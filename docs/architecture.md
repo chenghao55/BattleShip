@@ -14,7 +14,7 @@ graph TD
         P1_Deploy --> P1_Move{上下左右?}
         P1_Move -- 移動 --> P1_Grid[棋盤 LED 閃爍游標移動]
         P1_Grid --> P1_Move
-        P1_Move -- 中心按鈕 --> P1_Place[放置 1格/2格/L型 船艦]
+        P1_Move -- 中心按鈕 --> P1_Place[放置 1格*3/2格*2/L型/ㄈ/3格 船艦]
         P1_Place --> P1_Check{3台船皆佈署完畢?}
         P1_Check -- No --> P1_Move
         
@@ -59,10 +59,10 @@ graph TD
     %% 階段四：遊戲結算
     subgraph Phase4 [階段四：遊戲結算]
         P2_Alive -- No_P2全滅 --> P1_Win[玩家一獲勝]
-        P1_Win --> P1_Show[7段顯示器: - - - - L o 5 E<br>右側 LED 全滅]
+        P1_Win --> P1_Show[7段顯示器: - - - - L 0 5 E<br>右側 LED 全滅]
         
         P1_Alive -- No_P1全滅 --> P2_Win[玩家二獲勝]
-        P2_Win --> P2_Show[7段顯示器: L o 5 E - - - -<br>左側 LED 全滅]
+        P2_Win --> P2_Show[7段顯示器: L 0 5 E - - - -<br>左側 LED 全滅]
         
         P1_Show --> GameOver{按下任意鍵 / 長按中心鍵?}
         P2_Show --> GameOver
