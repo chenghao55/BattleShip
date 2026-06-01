@@ -1,2 +1,2 @@
 # BattleShip
-top module: scrs/battleship_top.v
+top module: scr/battleship_top.v
