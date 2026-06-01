@@ -180,9 +180,37 @@ module disp_mux (
 
     integer i;
     reg [7:0] logical_col;
+    reg [7:0] col0_logical;
 
     always @(*) begin
         matrix_out = 64'h0;
+        
+        // Determine what is displayed on the leftmost digit (column 0)
+        col0_logical = 8'h00;
+        case (state)
+            STATE_P1_DEPLOY_S1, STATE_P1_DEPLOY_S2, STATE_P1_DEPLOY_S3: begin
+                col0_logical = 8'h60; // '1' (B and C)
+            end
+            STATE_P2_DEPLOY_S1, STATE_P2_DEPLOY_S2, STATE_P2_DEPLOY_S3: begin
+                col0_logical = 8'h37; // '2' (A, B, G, E, D)
+            end
+            STATE_P1_TURN: begin
+                col0_logical = 8'h60; // '1'
+            end
+            STATE_P2_TURN: begin
+                col0_logical = 8'h37; // '2'
+            end
+            STATE_SWAP_TO_P1: begin
+                col0_logical = 8'h60; // '1'
+            end
+            STATE_SWAP_TO_P2: begin
+                col0_logical = 8'h37; // '2'
+            end
+            default: begin
+                col0_logical = 8'h00;
+            end
+        endcase
+
         case (state)
             STATE_BOOT_ANIM: begin
                 matrix_out[7:0]   = get_char(marquee_idx);
@@ -196,13 +224,15 @@ module disp_mux (
             end
             
             STATE_P1_DEPLOY_S1, STATE_P1_DEPLOY_S2, STATE_P1_DEPLOY_S3: begin
-                for (i = 0; i < 8; i = i + 1) begin
+                matrix_out[7:0] = to_physical(col0_logical);
+                for (i = 1; i < 8; i = i + 1) begin
                     matrix_out[i*8 +: 8] = to_physical(p1_temp_ships[i*8 +: 8]);
                 end
             end
             
             STATE_P2_DEPLOY_S1, STATE_P2_DEPLOY_S2, STATE_P2_DEPLOY_S3: begin
-                for (i = 0; i < 8; i = i + 1) begin
+                matrix_out[7:0] = to_physical(col0_logical);
+                for (i = 1; i < 8; i = i + 1) begin
                     matrix_out[i*8 +: 8] = to_physical(p2_temp_ships[i*8 +: 8]);
                 end
             end
@@ -212,7 +242,8 @@ module disp_mux (
             end
 
             STATE_P1_TURN: begin
-                for (i = 0; i < 8; i = i + 1) begin
+                matrix_out[7:0] = to_physical(col0_logical);
+                for (i = 1; i < 8; i = i + 1) begin
                     logical_col = p1_hits[i*8 +: 8] | (p1_misses[i*8 +: 8] & {8{blink_slow}});
                     if (blink_fast && (cx == i[2:0])) begin
                         logical_col[target_seg] = 1'b1;
@@ -222,7 +253,8 @@ module disp_mux (
             end
 
             STATE_P2_TURN: begin
-                for (i = 0; i < 8; i = i + 1) begin
+                matrix_out[7:0] = to_physical(col0_logical);
+                for (i = 1; i < 8; i = i + 1) begin
                     logical_col = p2_hits[i*8 +: 8] | (p2_misses[i*8 +: 8] & {8{blink_slow}});
                     if (blink_fast && (cx == i[2:0])) begin
                         logical_col[target_seg] = 1'b1;
@@ -232,7 +264,8 @@ module disp_mux (
             end
 
             STATE_SWAP_TO_P2: begin
-                for (i = 0; i < 8; i = i + 1) begin
+                matrix_out[7:0] = to_physical(col0_logical);
+                for (i = 1; i < 8; i = i + 1) begin
                     if (i < swipe_col) begin
                         logical_col = p2_hits[i*8 +: 8] | (p2_misses[i*8 +: 8] & {8{blink_slow}});
                     end else begin
@@ -243,7 +276,8 @@ module disp_mux (
             end
 
             STATE_SWAP_TO_P1: begin
-                for (i = 0; i < 8; i = i + 1) begin
+                matrix_out[7:0] = to_physical(col0_logical);
+                for (i = 1; i < 8; i = i + 1) begin
                     if (i < swipe_col) begin
                         logical_col = p1_hits[i*8 +: 8] | (p1_misses[i*8 +: 8] & {8{blink_slow}});
                     end else begin
@@ -254,22 +288,22 @@ module disp_mux (
             end
 
             STATE_P1_WIN: begin
-                // Show "- - - - L o 5 E"
+                // Show "- - - - L O S E"
                 matrix_out[7:0]   = 8'h40; // -
                 matrix_out[15:8]  = 8'h40; // -
                 matrix_out[23:16] = 8'h40; // -
                 matrix_out[31:24] = 8'h40; // -
                 matrix_out[39:32] = 8'h38; // L
-                matrix_out[47:40] = 8'h5C; // o
-                matrix_out[55:48] = 8'h6D; // 5
+                matrix_out[47:40] = 8'h3F; // O
+                matrix_out[55:48] = 8'h6D; // S (5)
                 matrix_out[63:56] = 8'h79; // E
             end
 
             STATE_P2_WIN: begin
-                // Show "L o 5 E - - - -"
+                // Show "L O S E - - - -"
                 matrix_out[7:0]   = 8'h38; // L
-                matrix_out[15:8]  = 8'h5C; // o
-                matrix_out[23:16] = 8'h6D; // 5
+                matrix_out[15:8]  = 8'h3F; // O
+                matrix_out[23:16] = 8'h6D; // S (5)
                 matrix_out[31:24] = 8'h79; // E
                 matrix_out[39:32] = 8'h40; // -
                 matrix_out[47:40] = 8'h40; // -
