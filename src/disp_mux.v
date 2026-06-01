@@ -61,42 +61,125 @@ module disp_mux (
         end
     endfunction
 
-    // Helper function to determine if coordinates are part of the current deploying ship
-    function is_placing_cell;
-        input [2:0] x;
-        input [2:0] y;
-        input [2:0] cx;
-        input [2:0] cy;
-        input [1:0] s_id;
-        input [1:0] s_rot;
-        reg match;
+    // Function to map 8-bit logical grid rows to physical 7-segment display cathodes
+    function [7:0] to_physical;
+        input [7:0] logical;
         begin
-            match = 1'b0;
-            if (s_id == 2'd0) begin // 2-cell straight
-                if (s_rot == 2'd0) begin
-                    match = (x == cx && y == cy) || (x == cx + 1'b1 && y == cy);
-                end else begin
-                    match = (x == cx && y == cy) || (x == cx && y == cy + 1'b1);
-                end
-            end else if (s_id == 2'd1) begin // 3-cell straight
-                if (s_rot == 2'd0) begin
-                    match = (x == cx && y == cy) || (x == cx + 1'b1 && y == cy) || (x == cx + 2'd2 && y == cy);
-                end else begin
-                    match = (x == cx && y == cy) || (x == cx && y == cy + 1'b1) || (x == cx && y == cy + 2'd2);
-                end
-            end else if (s_id == 2'd2) begin // L-shape
-                case (s_rot)
-                    2'd0: match = (x == cx && y == cy) || (x == cx + 1'b1 && y == cy) || (x == cx && y == cy + 1'b1);
-                    2'd1: match = (x == cx && y == cy) || (x == cx && y == cy + 1'b1) || (x == cx - 1'b1 && y == cy);
-                    2'd2: match = (x == cx && y == cy) || (x == cx - 1'b1 && y == cy) || (x == cx && y == cy - 1'b1);
-                    2'd3: match = (x == cx && y == cy) || (x == cx && y == cy - 1'b1) || (x == cx + 1'b1 && y == cy);
-                endcase
-            end
-            is_placing_cell = match;
+            to_physical = 8'h00;
+            to_physical[0] = logical[0]; // CA (A) -> logical[0]
+            to_physical[1] = logical[5]; // CB (B) -> logical[5]
+            to_physical[2] = logical[6]; // CC (C) -> logical[6]
+            to_physical[3] = logical[2]; // CD (D) -> logical[2]
+            to_physical[4] = logical[4]; // CE (E) -> logical[4]
+            to_physical[5] = logical[3]; // CF (F) -> logical[3]
+            to_physical[6] = logical[1]; // CG (G) -> logical[1]
+            to_physical[7] = logical[7]; // DP -> logical[7]
         end
     endfunction
 
+    wire [2:0] target_seg = (rot[0] == 1'b0) ? cy : // Horizontal: A(0), G(1), D(2)
+                            (rot[1] == 1'b0) ? ((cy == 3'd0) ? 3'd5 : 3'd6) : // Vertical Right: B(5), C(6)
+                                               ((cy == 3'd0) ? 3'd3 : 3'd4);  // Vertical Left: F(3), E(4)
+
+    reg [63:0] p1_temp_ships;
+    reg [63:0] p2_temp_ships;
+
+    // Player 1 ship placement preview generator
+    always @(*) begin
+        p1_temp_ships = p1_ships;
+        if (blink_fast && (state == STATE_P1_DEPLOY_S1 || state == STATE_P1_DEPLOY_S2 || state == STATE_P1_DEPLOY_S3)) begin
+            if (ship_id == 2'd0) begin
+                if (rot[0] == 1'b0) begin
+                    p1_temp_ships[cx*8 + cy] = 1'b1;
+                    p1_temp_ships[(cx+1)*8 + cy] = 1'b1;
+                end else if (rot == 2'd1) begin // Vertical Right (BC) -> 5 and 6
+                    p1_temp_ships[cx*8 + 5] = 1'b1;
+                    p1_temp_ships[cx*8 + 6] = 1'b1;
+                end else begin // rot == 2'd3, Vertical Left (FE) -> 3 and 4
+                    p1_temp_ships[cx*8 + 3] = 1'b1;
+                    p1_temp_ships[cx*8 + 4] = 1'b1;
+                end
+            end else if (ship_id == 2'd1) begin
+                // S2 is always horizontal
+                p1_temp_ships[cx*8 + cy] = 1'b1;
+                p1_temp_ships[(cx+1)*8 + cy] = 1'b1;
+                p1_temp_ships[(cx+2)*8 + cy] = 1'b1;
+            end else if (ship_id == 2'd2) begin
+                case (rot)
+                    2'd0: begin // FED -> 3, 4, 2
+                        p1_temp_ships[cx*8 + 3] = 1'b1;
+                        p1_temp_ships[cx*8 + 4] = 1'b1;
+                        p1_temp_ships[cx*8 + 2] = 1'b1;
+                    end
+                    2'd1: begin // ABC -> 0, 5, 6
+                        p1_temp_ships[cx*8 + 0] = 1'b1;
+                        p1_temp_ships[cx*8 + 5] = 1'b1;
+                        p1_temp_ships[cx*8 + 6] = 1'b1;
+                    end
+                    2'd2: begin // AFE -> 0, 3, 4
+                        p1_temp_ships[cx*8 + 0] = 1'b1;
+                        p1_temp_ships[cx*8 + 3] = 1'b1;
+                        p1_temp_ships[cx*8 + 4] = 1'b1;
+                    end
+                    2'd3: begin // BCD -> 5, 6, 2
+                        p1_temp_ships[cx*8 + 5] = 1'b1;
+                        p1_temp_ships[cx*8 + 6] = 1'b1;
+                        p1_temp_ships[cx*8 + 2] = 1'b1;
+                    end
+                endcase
+            end
+        end
+    end
+
+    // Player 2 ship placement preview generator
+    always @(*) begin
+        p2_temp_ships = p2_ships;
+        if (blink_fast && (state == STATE_P2_DEPLOY_S1 || state == STATE_P2_DEPLOY_S2 || state == STATE_P2_DEPLOY_S3)) begin
+            if (ship_id == 2'd0) begin
+                if (rot[0] == 1'b0) begin
+                    p2_temp_ships[cx*8 + cy] = 1'b1;
+                    p2_temp_ships[(cx+1)*8 + cy] = 1'b1;
+                end else if (rot == 2'd1) begin // Vertical Right (BC) -> 5 and 6
+                    p2_temp_ships[cx*8 + 5] = 1'b1;
+                    p2_temp_ships[cx*8 + 6] = 1'b1;
+                end else begin // rot == 2'd3, Vertical Left (FE) -> 3 and 4
+                    p2_temp_ships[cx*8 + 3] = 1'b1;
+                    p2_temp_ships[cx*8 + 4] = 1'b1;
+                end
+            end else if (ship_id == 2'd1) begin
+                // S2 is always horizontal
+                p2_temp_ships[cx*8 + cy] = 1'b1;
+                p2_temp_ships[(cx+1)*8 + cy] = 1'b1;
+                p2_temp_ships[(cx+2)*8 + cy] = 1'b1;
+            end else if (ship_id == 2'd2) begin
+                case (rot)
+                    2'd0: begin // FED -> 3, 4, 2
+                        p2_temp_ships[cx*8 + 3] = 1'b1;
+                        p2_temp_ships[cx*8 + 4] = 1'b1;
+                        p2_temp_ships[cx*8 + 2] = 1'b1;
+                    end
+                    2'd1: begin // ABC -> 0, 5, 6
+                        p2_temp_ships[cx*8 + 0] = 1'b1;
+                        p2_temp_ships[cx*8 + 5] = 1'b1;
+                        p2_temp_ships[cx*8 + 6] = 1'b1;
+                    end
+                    2'd2: begin // AFE -> 0, 3, 4
+                        p2_temp_ships[cx*8 + 0] = 1'b1;
+                        p2_temp_ships[cx*8 + 3] = 1'b1;
+                        p2_temp_ships[cx*8 + 4] = 1'b1;
+                    end
+                    2'd3: begin // BCD -> 5, 6, 2
+                        p2_temp_ships[cx*8 + 5] = 1'b1;
+                        p2_temp_ships[cx*8 + 6] = 1'b1;
+                        p2_temp_ships[cx*8 + 2] = 1'b1;
+                    end
+                endcase
+            end
+        end
+    end
+
     integer i;
+    reg [7:0] logical_col;
 
     always @(*) begin
         matrix_out = 64'h0;
@@ -114,33 +197,13 @@ module disp_mux (
             
             STATE_P1_DEPLOY_S1, STATE_P1_DEPLOY_S2, STATE_P1_DEPLOY_S3: begin
                 for (i = 0; i < 8; i = i + 1) begin
-                    matrix_out[i*8 +: 8] = p1_ships[i*8 +: 8];
-                    if (blink_fast) begin
-                        if (is_placing_cell(i[2:0], 3'd0, cx, cy, ship_id, rot)) matrix_out[i*8 + 0] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd1, cx, cy, ship_id, rot)) matrix_out[i*8 + 1] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd2, cx, cy, ship_id, rot)) matrix_out[i*8 + 2] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd3, cx, cy, ship_id, rot)) matrix_out[i*8 + 3] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd4, cx, cy, ship_id, rot)) matrix_out[i*8 + 4] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd5, cx, cy, ship_id, rot)) matrix_out[i*8 + 5] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd6, cx, cy, ship_id, rot)) matrix_out[i*8 + 6] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd7, cx, cy, ship_id, rot)) matrix_out[i*8 + 7] = 1'b1;
-                    end
+                    matrix_out[i*8 +: 8] = to_physical(p1_temp_ships[i*8 +: 8]);
                 end
             end
-
+            
             STATE_P2_DEPLOY_S1, STATE_P2_DEPLOY_S2, STATE_P2_DEPLOY_S3: begin
                 for (i = 0; i < 8; i = i + 1) begin
-                    matrix_out[i*8 +: 8] = p2_ships[i*8 +: 8];
-                    if (blink_fast) begin
-                        if (is_placing_cell(i[2:0], 3'd0, cx, cy, ship_id, rot)) matrix_out[i*8 + 0] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd1, cx, cy, ship_id, rot)) matrix_out[i*8 + 1] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd2, cx, cy, ship_id, rot)) matrix_out[i*8 + 2] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd3, cx, cy, ship_id, rot)) matrix_out[i*8 + 3] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd4, cx, cy, ship_id, rot)) matrix_out[i*8 + 4] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd5, cx, cy, ship_id, rot)) matrix_out[i*8 + 5] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd6, cx, cy, ship_id, rot)) matrix_out[i*8 + 6] = 1'b1;
-                        if (is_placing_cell(i[2:0], 3'd7, cx, cy, ship_id, rot)) matrix_out[i*8 + 7] = 1'b1;
-                    end
+                    matrix_out[i*8 +: 8] = to_physical(p2_temp_ships[i*8 +: 8]);
                 end
             end
 
@@ -150,39 +213,43 @@ module disp_mux (
 
             STATE_P1_TURN: begin
                 for (i = 0; i < 8; i = i + 1) begin
-                    matrix_out[i*8 +: 8] = p1_hits[i*8 +: 8] | (p1_misses[i*8 +: 8] & {8{blink_slow}});
+                    logical_col = p1_hits[i*8 +: 8] | (p1_misses[i*8 +: 8] & {8{blink_slow}});
                     if (blink_fast && (cx == i[2:0])) begin
-                        matrix_out[i*8 + cy] = 1'b1;
+                        logical_col[target_seg] = 1'b1;
                     end
+                    matrix_out[i*8 +: 8] = to_physical(logical_col);
                 end
             end
 
             STATE_P2_TURN: begin
                 for (i = 0; i < 8; i = i + 1) begin
-                    matrix_out[i*8 +: 8] = p2_hits[i*8 +: 8] | (p2_misses[i*8 +: 8] & {8{blink_slow}});
+                    logical_col = p2_hits[i*8 +: 8] | (p2_misses[i*8 +: 8] & {8{blink_slow}});
                     if (blink_fast && (cx == i[2:0])) begin
-                        matrix_out[i*8 + cy] = 1'b1;
+                        logical_col[target_seg] = 1'b1;
                     end
+                    matrix_out[i*8 +: 8] = to_physical(logical_col);
                 end
             end
 
             STATE_SWAP_TO_P2: begin
                 for (i = 0; i < 8; i = i + 1) begin
                     if (i < swipe_col) begin
-                        matrix_out[i*8 +: 8] = p2_hits[i*8 +: 8] | (p2_misses[i*8 +: 8] & {8{blink_slow}});
+                        logical_col = p2_hits[i*8 +: 8] | (p2_misses[i*8 +: 8] & {8{blink_slow}});
                     end else begin
-                        matrix_out[i*8 +: 8] = 8'hFF;
+                        logical_col = 8'hFF;
                     end
+                    matrix_out[i*8 +: 8] = to_physical(logical_col);
                 end
             end
 
             STATE_SWAP_TO_P1: begin
                 for (i = 0; i < 8; i = i + 1) begin
                     if (i < swipe_col) begin
-                        matrix_out[i*8 +: 8] = p1_hits[i*8 +: 8] | (p1_misses[i*8 +: 8] & {8{blink_slow}});
+                        logical_col = p1_hits[i*8 +: 8] | (p1_misses[i*8 +: 8] & {8{blink_slow}});
                     end else begin
-                        matrix_out[i*8 +: 8] = 8'hFF;
+                        logical_col = 8'hFF;
                     end
+                    matrix_out[i*8 +: 8] = to_physical(logical_col);
                 end
             end
 

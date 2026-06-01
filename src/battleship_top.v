@@ -10,9 +10,11 @@ module battleship_top #(
     input wire btn_l,
     input wire btn_r,
     input wire btn_c,
+    input wire [7:0] sw,
     output wire [15:0] led,
     output wire [7:0] an,
-    output wire [7:0] seg
+    output wire [7:0] seg,
+    output wire [7:0] seg_left
 );
     // Button edge pulses
     wire btn_u_pulse;
@@ -81,6 +83,7 @@ module battleship_top #(
         .btn_l_pulse(btn_l_pulse),
         .btn_r_pulse(btn_r_pulse),
         .btn_c_pulse(btn_c_pulse),
+        .sw_rot(sw[1:0]),
         .tick_10hz(tick_10hz),
         .tick_1hz(tick_1hz),
         .state_out(state),
@@ -129,7 +132,8 @@ module battleship_top #(
         .tick_1khz(tick_1khz),
         .matrix_in(matrix_data),
         .an(an),
-        .seg(seg)
+        .seg(seg),
+        .seg_left(seg_left)
     );
 
     // Convert player health metrics to physical LED bargraph indicators

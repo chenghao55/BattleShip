@@ -9,6 +9,8 @@ module game_engine (
     input wire btn_l_pulse,
     input wire btn_r_pulse,
     input wire btn_c_pulse,
+    // Slide switches for rotation
+    input wire [1:0] sw_rot,
     // Timers
     input wire tick_10hz,
     input wire tick_1hz,
@@ -57,8 +59,16 @@ module game_engine (
 
     reg [3:0] state;
     reg [2:0] cx, cy;
-    reg [1:0] rot;
     reg [1:0] ship_id;
+
+    // Switch-based rotation logic:
+    // Straight ship (S1): sw_rot[0] (0 = Horiz, 1 = Vert)
+    // Straight ship (S2): Always Horizontal (no vertical ship)
+    // L-ship (S3): sw_rot (4 orientations)
+    wire [1:0] rot = (ship_id == 2'd2 || ship_id == 2'd0) ? sw_rot : 2'd0;
+    wire [2:0] target_seg = (rot[0] == 1'b0) ? cy : // Horizontal: A(0), G(1), D(2)
+                            (rot[1] == 1'b0) ? ((cy == 3'd0) ? 3'd5 : 3'd6) : // Vertical Right: B(5), C(6)
+                                               ((cy == 3'd0) ? 3'd3 : 3'd4);  // Vertical Left: F(3), E(4)
     reg [3:0] p1_health;
     reg [3:0] p2_health;
     reg [4:0] marquee_idx;
@@ -93,120 +103,38 @@ module game_engine (
     always @(*) begin
         p1_placement_valid = 1'b0;
         if (state == STATE_P1_DEPLOY_S1) begin // 2-cell
-            if (rot == 2'd0) begin
-                if (cx <= 3'd6) begin
-                    p1_placement_valid = !p1_ships[cx + cy*8] && !p1_ships[(cx+1) + cy*8];
+            if (rot[0] == 1'b0) begin
+                if (cx <= 3'd6 && cy <= 3'd2) begin
+                    p1_placement_valid = 1'b1;
                 end
             end else begin
-                if (cy <= 3'd6) begin
-                    p1_placement_valid = !p1_ships[cx + cy*8] && !p1_ships[cx + (cy+1)*8];
-                end
+                p1_placement_valid = 1'b1;
             end
         end else if (state == STATE_P1_DEPLOY_S2) begin // 3-cell
-            if (rot == 2'd0) begin
-                if (cx <= 3'd5) begin
-                    p1_placement_valid = !p1_ships[cx + cy*8] && 
-                                         !p1_ships[(cx+1) + cy*8] && 
-                                         !p1_ships[(cx+2) + cy*8];
-                end
-            end else begin
-                if (cy <= 3'd5) begin
-                    p1_placement_valid = !p1_ships[cx + cy*8] && 
-                                         !p1_ships[cx + (cy+1)*8] && 
-                                         !p1_ships[cx + (cy+2)*8];
-                end
+            if (cx <= 3'd5 && cy <= 3'd2) begin
+                p1_placement_valid = 1'b1;
             end
         end else if (state == STATE_P1_DEPLOY_S3) begin // L-shape
-            case (rot)
-                2'd0: begin
-                    if (cx <= 3'd6 && cy <= 3'd6) begin
-                        p1_placement_valid = !p1_ships[cx + cy*8] && 
-                                             !p1_ships[(cx+1) + cy*8] && 
-                                             !p1_ships[cx + (cy+1)*8];
-                    end
-                end
-                2'd1: begin
-                    if (cx >= 3'd1 && cy <= 3'd6) begin
-                        p1_placement_valid = !p1_ships[cx + cy*8] && 
-                                             !p1_ships[cx + (cy+1)*8] && 
-                                             !p1_ships[(cx-1) + cy*8];
-                    end
-                end
-                2'd2: begin
-                    if (cx >= 3'd1 && cy >= 3'd1) begin
-                        p1_placement_valid = !p1_ships[cx + cy*8] && 
-                                             !p1_ships[(cx-1) + cy*8] && 
-                                             !p1_ships[cx + (cy-1)*8];
-                    end
-                end
-                2'd3: begin
-                    if (cx <= 3'd6 && cy >= 3'd1) begin
-                        p1_placement_valid = !p1_ships[cx + cy*8] && 
-                                             !p1_ships[cx + (cy-1)*8] && 
-                                             !p1_ships[(cx+1) + cy*8];
-                    end
-                end
-            endcase
+            p1_placement_valid = 1'b1;
         end
     end
 
     always @(*) begin
         p2_placement_valid = 1'b0;
         if (state == STATE_P2_DEPLOY_S1) begin // 2-cell
-            if (rot == 2'd0) begin
-                if (cx <= 3'd6) begin
-                    p2_placement_valid = !p2_ships[cx + cy*8] && !p2_ships[(cx+1) + cy*8];
+            if (rot[0] == 1'b0) begin
+                if (cx <= 3'd6 && cy <= 3'd2) begin
+                    p2_placement_valid = 1'b1;
                 end
             end else begin
-                if (cy <= 3'd6) begin
-                    p2_placement_valid = !p2_ships[cx + cy*8] && !p2_ships[cx + (cy+1)*8];
-                end
+                p2_placement_valid = 1'b1;
             end
         end else if (state == STATE_P2_DEPLOY_S2) begin // 3-cell
-            if (rot == 2'd0) begin
-                if (cx <= 3'd5) begin
-                    p2_placement_valid = !p2_ships[cx + cy*8] && 
-                                         !p2_ships[(cx+1) + cy*8] && 
-                                         !p2_ships[(cx+2) + cy*8];
-                end
-            end else begin
-                if (cy <= 3'd5) begin
-                    p2_placement_valid = !p2_ships[cx + cy*8] && 
-                                         !p2_ships[cx + (cy+1)*8] && 
-                                         !p2_ships[cx + (cy+2)*8];
-                end
+            if (cx <= 3'd5 && cy <= 3'd2) begin
+                p2_placement_valid = 1'b1;
             end
         end else if (state == STATE_P2_DEPLOY_S3) begin // L-shape
-            case (rot)
-                2'd0: begin
-                    if (cx <= 3'd6 && cy <= 3'd6) begin
-                        p2_placement_valid = !p2_ships[cx + cy*8] && 
-                                             !p2_ships[(cx+1) + cy*8] && 
-                                             !p2_ships[cx + (cy+1)*8];
-                    end
-                end
-                2'd1: begin
-                    if (cx >= 3'd1 && cy <= 3'd6) begin
-                        p2_placement_valid = !p2_ships[cx + cy*8] && 
-                                             !p2_ships[cx + (cy+1)*8] && 
-                                             !p2_ships[(cx-1) + cy*8];
-                    end
-                end
-                2'd2: begin
-                    if (cx >= 3'd1 && cy >= 3'd1) begin
-                        p2_placement_valid = !p2_ships[cx + cy*8] && 
-                                             !p2_ships[(cx-1) + cy*8] && 
-                                             !p2_ships[cx + (cy-1)*8];
-                    end
-                end
-                2'd3: begin
-                    if (cx <= 3'd6 && cy >= 3'd1) begin
-                        p2_placement_valid = !p2_ships[cx + cy*8] && 
-                                             !p2_ships[cx + (cy-1)*8] && 
-                                             !p2_ships[(cx+1) + cy*8];
-                    end
-                end
-            endcase
+            p2_placement_valid = 1'b1;
         end
     end
 
@@ -221,8 +149,7 @@ module game_engine (
             p1_misses    <= 64'h0;
             p2_misses    <= 64'h0;
             cx           <= 3'd3;
-            cy           <= 3'd3;
-            rot          <= 2'd0;
+            cy           <= 3'd1;
             ship_id      <= 2'd0;
             p1_health    <= 4'd0;
             p2_health    <= 4'd0;
@@ -250,76 +177,75 @@ module game_engine (
                         p1_misses    <= 64'h0;
                         p2_misses    <= 64'h0;
                         cx           <= 3'd3;
-                        cy           <= 3'd3;
-                        rot          <= 2'd0;
+                        cy           <= 3'd1;
                         ship_id      <= 2'd0;
                         p1_health    <= 4'd0;
                         p2_health    <= 4'd0;
                     end
                 end
 
-                // PLAYER 1 DEPLOYMENT STATES
                 STATE_P1_DEPLOY_S1, STATE_P1_DEPLOY_S2, STATE_P1_DEPLOY_S3: begin
+                    if (((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) && cy != 3'd0) begin
+                        cy <= 3'd0;
+                    end
                     // Navigation & orientation updates
                     if (btn_l_pulse) begin
                         cx  <= cx - 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd2 : 2'd0;
                     end else if (btn_r_pulse) begin
                         cx  <= cx + 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd0 : 2'd0;
                     end else if (btn_u_pulse) begin
-                        cy  <= cy - 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd3 : 2'd1;
+                        if ((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) cy <= 3'd0;
+                        else if (cy == 3'd0) cy <= 3'd2;
+                        else cy <= cy - 1'b1;
                     end else if (btn_d_pulse) begin
-                        cy  <= cy + 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd1 : 2'd1;
+                        if ((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) cy <= 3'd0;
+                        else if (cy == 3'd2) cy <= 3'd0;
+                        else cy <= cy + 1'b1;
                     end
 
                     // Placement action
                     if (btn_c_pulse && p1_placement_valid) begin
                         if (state == STATE_P1_DEPLOY_S1) begin
-                            if (rot == 2'd0) begin
-                                p1_ships[cx + cy*8] <= 1'b1;
-                                p1_ships[(cx+1) + cy*8] <= 1'b1;
-                            end else begin
-                                p1_ships[cx + cy*8] <= 1'b1;
-                                p1_ships[cx + (cy+1)*8] <= 1'b1;
+                            if (rot[0] == 1'b0) begin
+                                p1_ships[cx*8 + cy] <= 1'b1;
+                                p1_ships[(cx+1)*8 + cy] <= 1'b1;
+                            end else if (rot == 2'd1) begin // Vertical Right (BC) -> 5 and 6
+                                p1_ships[cx*8 + 5] <= 1'b1;
+                                p1_ships[cx*8 + 6] <= 1'b1;
+                            end else begin // rot == 2'd3, Vertical Left (FE) -> 3 and 4
+                                p1_ships[cx*8 + 3] <= 1'b1;
+                                p1_ships[cx*8 + 4] <= 1'b1;
                             end
                             state   <= STATE_P1_DEPLOY_S2;
-                            cx      <= 3'd3; cy <= 3'd3; rot <= 2'd0; ship_id <= 2'd1;
+                            cx      <= 3'd3; cy <= 3'd1; ship_id <= 2'd1;
                         end else if (state == STATE_P1_DEPLOY_S2) begin
-                            if (rot == 2'd0) begin
-                                p1_ships[cx + cy*8] <= 1'b1;
-                                p1_ships[(cx+1) + cy*8] <= 1'b1;
-                                p1_ships[(cx+2) + cy*8] <= 1'b1;
-                            end else begin
-                                p1_ships[cx + cy*8] <= 1'b1;
-                                p1_ships[cx + (cy+1)*8] <= 1'b1;
-                                p1_ships[cx + (cy+2)*8] <= 1'b1;
-                            end
+                            // S2 is always horizontal
+                            p1_ships[cx*8 + cy] <= 1'b1;
+                            p1_ships[(cx+1)*8 + cy] <= 1'b1;
+                            p1_ships[(cx+2)*8 + cy] <= 1'b1;
                             state   <= STATE_P1_DEPLOY_S3;
-                            cx      <= 3'd3; cy <= 3'd3; rot <= 2'd0; ship_id <= 2'd2;
+                            cx      <= 3'd3; cy <= 3'd0; ship_id <= 2'd2;
                         end else if (state == STATE_P1_DEPLOY_S3) begin
                             case (rot)
-                                2'd0: begin
-                                    p1_ships[cx + cy*8] <= 1'b1;
-                                    p1_ships[(cx+1) + cy*8] <= 1'b1;
-                                    p1_ships[cx + (cy+1)*8] <= 1'b1;
+                                2'd0: begin // FED -> 3, 4, 2
+                                    p1_ships[cx*8 + 3] <= 1'b1;
+                                    p1_ships[cx*8 + 4] <= 1'b1;
+                                    p1_ships[cx*8 + 2] <= 1'b1;
                                 end
-                                2'd1: begin
-                                    p1_ships[cx + cy*8] <= 1'b1;
-                                    p1_ships[cx + (cy+1)*8] <= 1'b1;
-                                    p1_ships[(cx-1) + cy*8] <= 1'b1;
+                                2'd1: begin // ABC -> 0, 5, 6
+                                    p1_ships[cx*8 + 0] <= 1'b1;
+                                    p1_ships[cx*8 + 5] <= 1'b1;
+                                    p1_ships[cx*8 + 6] <= 1'b1;
                                 end
-                                2'd2: begin
-                                    p1_ships[cx + cy*8] <= 1'b1;
-                                    p1_ships[(cx-1) + cy*8] <= 1'b1;
-                                    p1_ships[cx + (cy-1)*8] <= 1'b1;
+                                2'd2: begin // AFE -> 0, 3, 4
+                                    p1_ships[cx*8 + 0] <= 1'b1;
+                                    p1_ships[cx*8 + 3] <= 1'b1;
+                                    p1_ships[cx*8 + 4] <= 1'b1;
                                 end
-                                2'd3: begin
-                                    p1_ships[cx + cy*8] <= 1'b1;
-                                    p1_ships[cx + (cy-1)*8] <= 1'b1;
-                                    p1_ships[(cx+1) + cy*8] <= 1'b1;
+                                2'd3: begin // BCD -> 5, 6, 2
+                                    p1_ships[cx*8 + 5] <= 1'b1;
+                                    p1_ships[cx*8 + 6] <= 1'b1;
+                                    p1_ships[cx*8 + 2] <= 1'b1;
                                 end
                             endcase
                             state       <= STATE_P1_FLASH;
@@ -332,75 +258,75 @@ module game_engine (
                     if (tick_10hz) begin
                         if (delay_timer >= 8'd14) begin // 1.5 seconds
                             state   <= STATE_P2_DEPLOY_S1;
-                            cx      <= 3'd3; cy <= 3'd3; rot <= 2'd0; ship_id <= 2'd0;
+                            cx      <= 3'd3; cy <= 3'd1; ship_id <= 2'd0;
                         end else begin
                             delay_timer <= delay_timer + 1'b1;
                         end
                     end
                 end
 
-                // PLAYER 2 DEPLOYMENT STATES
                 STATE_P2_DEPLOY_S1, STATE_P2_DEPLOY_S2, STATE_P2_DEPLOY_S3: begin
+                    if (((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) && cy != 3'd0) begin
+                        cy <= 3'd0;
+                    end
                     // Navigation & orientation updates
                     if (btn_l_pulse) begin
                         cx  <= cx - 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd2 : 2'd0;
                     end else if (btn_r_pulse) begin
                         cx  <= cx + 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd0 : 2'd0;
                     end else if (btn_u_pulse) begin
-                        cy  <= cy - 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd3 : 2'd1;
+                        if ((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) cy <= 3'd0;
+                        else if (cy == 3'd0) cy <= 3'd2;
+                        else cy <= cy - 1'b1;
                     end else if (btn_d_pulse) begin
-                        cy  <= cy + 1'b1;
-                        rot <= (ship_id == 2'd2) ? 2'd1 : 2'd1;
+                        if ((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) cy <= 3'd0;
+                        else if (cy == 3'd2) cy <= 3'd0;
+                        else cy <= cy + 1'b1;
                     end
 
                     // Placement action
                     if (btn_c_pulse && p2_placement_valid) begin
                         if (state == STATE_P2_DEPLOY_S1) begin
-                            if (rot == 2'd0) begin
-                                p2_ships[cx + cy*8] <= 1'b1;
-                                p2_ships[(cx+1) + cy*8] <= 1'b1;
-                            end else begin
-                                p2_ships[cx + cy*8] <= 1'b1;
-                                p2_ships[cx + (cy+1)*8] <= 1'b1;
+                            if (rot[0] == 1'b0) begin
+                                p2_ships[cx*8 + cy] <= 1'b1;
+                                p2_ships[(cx+1)*8 + cy] <= 1'b1;
+                            end else if (rot == 2'd1) begin // Vertical Right (BC) -> 5 and 6
+                                p2_ships[cx*8 + 5] <= 1'b1;
+                                p2_ships[cx*8 + 6] <= 1'b1;
+                            end else begin // rot == 2'd3, Vertical Left (FE) -> 3 and 4
+                                p2_ships[cx*8 + 3] <= 1'b1;
+                                p2_ships[cx*8 + 4] <= 1'b1;
                             end
                             state   <= STATE_P2_DEPLOY_S2;
-                            cx      <= 3'd3; cy <= 3'd3; rot <= 2'd0; ship_id <= 2'd1;
+                            cx      <= 3'd3; cy <= 3'd1; ship_id <= 2'd1;
                         end else if (state == STATE_P2_DEPLOY_S2) begin
-                            if (rot == 2'd0) begin
-                                p2_ships[cx + cy*8] <= 1'b1;
-                                p2_ships[(cx+1) + cy*8] <= 1'b1;
-                                p2_ships[(cx+2) + cy*8] <= 1'b1;
-                            end else begin
-                                p2_ships[cx + cy*8] <= 1'b1;
-                                p2_ships[cx + (cy+1)*8] <= 1'b1;
-                                p2_ships[cx + (cy+2)*8] <= 1'b1;
-                            end
+                            // S2 is always horizontal
+                            p2_ships[cx*8 + cy] <= 1'b1;
+                            p2_ships[(cx+1)*8 + cy] <= 1'b1;
+                            p2_ships[(cx+2)*8 + cy] <= 1'b1;
                             state   <= STATE_P2_DEPLOY_S3;
-                            cx      <= 3'd3; cy <= 3'd3; rot <= 2'd0; ship_id <= 2'd2;
+                            cx      <= 3'd3; cy <= 3'd0; ship_id <= 2'd2;
                         end else if (state == STATE_P2_DEPLOY_S3) begin
                             case (rot)
-                                2'd0: begin
-                                    p2_ships[cx + cy*8] <= 1'b1;
-                                    p2_ships[(cx+1) + cy*8] <= 1'b1;
-                                    p2_ships[cx + (cy+1)*8] <= 1'b1;
+                                2'd0: begin // FED -> 3, 4, 2
+                                    p2_ships[cx*8 + 3] <= 1'b1;
+                                    p2_ships[cx*8 + 4] <= 1'b1;
+                                    p2_ships[cx*8 + 2] <= 1'b1;
                                 end
-                                2'd1: begin
-                                    p2_ships[cx + cy*8] <= 1'b1;
-                                    p2_ships[cx + (cy+1)*8] <= 1'b1;
-                                    p2_ships[(cx-1) + cy*8] <= 1'b1;
+                                2'd1: begin // ABC -> 0, 5, 6
+                                    p2_ships[cx*8 + 0] <= 1'b1;
+                                    p2_ships[cx*8 + 5] <= 1'b1;
+                                    p2_ships[cx*8 + 6] <= 1'b1;
                                 end
-                                2'd2: begin
-                                    p2_ships[cx + cy*8] <= 1'b1;
-                                    p2_ships[(cx-1) + cy*8] <= 1'b1;
-                                    p2_ships[cx + (cy-1)*8] <= 1'b1;
+                                2'd2: begin // AFE -> 0, 3, 4
+                                    p2_ships[cx*8 + 0] <= 1'b1;
+                                    p2_ships[cx*8 + 3] <= 1'b1;
+                                    p2_ships[cx*8 + 4] <= 1'b1;
                                 end
-                                2'd3: begin
-                                    p2_ships[cx + cy*8] <= 1'b1;
-                                    p2_ships[cx + (cy-1)*8] <= 1'b1;
-                                    p2_ships[(cx+1) + cy*8] <= 1'b1;
+                                2'd3: begin // BCD -> 5, 6, 2
+                                    p2_ships[cx*8 + 5] <= 1'b1;
+                                    p2_ships[cx*8 + 6] <= 1'b1;
+                                    p2_ships[cx*8 + 2] <= 1'b1;
                                 end
                             endcase
                             state       <= STATE_P2_FLASH;
@@ -414,7 +340,7 @@ module game_engine (
                         if (delay_timer >= 8'd14) begin // 1.5 seconds
                             state       <= STATE_P1_TURN;
                             cx          <= 3'd3;
-                            cy          <= 3'd3;
+                            cy          <= 3'd1;
                             p1_health   <= 4'd8;
                             p2_health   <= 4'd8;
                         end else begin
@@ -425,19 +351,33 @@ module game_engine (
 
                 // PLAYER 1 BATTLE ROUND
                 STATE_P1_TURN: begin
+                    if (rot[0] == 1'b1 && cy == 3'd2) begin
+                        cy <= 3'd0;
+                    end
                     // Move aiming cursor
                     if (btn_l_pulse)      cx <= cx - 1'b1;
                     else if (btn_r_pulse) cx <= cx + 1'b1;
-                    else if (btn_u_pulse) cy <= cy - 1'b1;
-                    else if (btn_d_pulse) cy <= cy + 1'b1;
+                    else if (btn_u_pulse) begin
+                        if (rot[0] == 1'b1) begin
+                            if (cy == 3'd0) cy <= 3'd1; else cy <= cy - 1'b1;
+                        end else begin
+                            if (cy == 3'd0) cy <= 3'd2; else cy <= cy - 1'b1;
+                        end
+                    end else if (btn_d_pulse) begin
+                        if (rot[0] == 1'b1) begin
+                            if (cy == 3'd1) cy <= 3'd0; else cy <= cy + 1'b1;
+                        end else begin
+                            if (cy == 3'd2) cy <= 3'd0; else cy <= cy + 1'b1;
+                        end
+                    end
 
                     // Shoot cell
                     if (btn_c_pulse) begin
                         // Check if cell was already shot
-                        if (!p1_hits[cx + cy*8] && !p1_misses[cx + cy*8]) begin
-                            if (p2_ships[cx + cy*8]) begin
+                        if (!p1_hits[cx*8 + target_seg] && !p1_misses[cx*8 + target_seg]) begin
+                            if (p2_ships[cx*8 + target_seg]) begin
                                 // HIT!
-                                p1_hits[cx + cy*8] <= 1'b1;
+                                p1_hits[cx*8 + target_seg] <= 1'b1;
                                 if (p2_health == 4'd1) begin
                                     p2_health <= 4'd0;
                                     state     <= STATE_P1_WIN;
@@ -447,7 +387,7 @@ module game_engine (
                                 end
                             end else begin
                                 // MISS!
-                                p1_misses[cx + cy*8] <= 1'b1;
+                                p1_misses[cx*8 + target_seg] <= 1'b1;
                                 state                <= STATE_SWAP_TO_P2;
                                 swipe_col            <= 4'd0;
                                 delay_timer          <= 8'd0;
@@ -461,7 +401,7 @@ module game_engine (
                         if (swipe_col >= 4'd8) begin
                             state <= STATE_P2_TURN;
                             cx    <= 3'd3;
-                            cy    <= 3'd3;
+                            cy    <= 3'd1;
                         end else begin
                             swipe_col <= swipe_col + 1'b1;
                         end
@@ -470,19 +410,33 @@ module game_engine (
 
                 // PLAYER 2 BATTLE ROUND
                 STATE_P2_TURN: begin
+                    if (rot[0] == 1'b1 && cy == 3'd2) begin
+                        cy <= 3'd0;
+                    end
                     // Move aiming cursor
                     if (btn_l_pulse)      cx <= cx - 1'b1;
                     else if (btn_r_pulse) cx <= cx + 1'b1;
-                    else if (btn_u_pulse) cy <= cy - 1'b1;
-                    else if (btn_d_pulse) cy <= cy + 1'b1;
+                    else if (btn_u_pulse) begin
+                        if (rot[0] == 1'b1) begin
+                            if (cy == 3'd0) cy <= 3'd1; else cy <= cy - 1'b1;
+                        end else begin
+                            if (cy == 3'd0) cy <= 3'd2; else cy <= cy - 1'b1;
+                        end
+                    end else if (btn_d_pulse) begin
+                        if (rot[0] == 1'b1) begin
+                            if (cy == 3'd1) cy <= 3'd0; else cy <= cy + 1'b1;
+                        end else begin
+                            if (cy == 3'd2) cy <= 3'd0; else cy <= cy + 1'b1;
+                        end
+                    end
 
                     // Shoot cell
                     if (btn_c_pulse) begin
                         // Check if cell was already shot
-                        if (!p2_hits[cx + cy*8] && !p2_misses[cx + cy*8]) begin
-                            if (p1_ships[cx + cy*8]) begin
+                        if (!p2_hits[cx*8 + target_seg] && !p2_misses[cx*8 + target_seg]) begin
+                            if (p1_ships[cx*8 + target_seg]) begin
                                 // HIT!
-                                p2_hits[cx + cy*8] <= 1'b1;
+                                p2_hits[cx*8 + target_seg] <= 1'b1;
                                 if (p1_health == 4'd1) begin
                                     p1_health <= 4'd0;
                                     state     <= STATE_P2_WIN;
@@ -492,7 +446,7 @@ module game_engine (
                                 end
                             end else begin
                                 // MISS!
-                                p2_misses[cx + cy*8] <= 1'b1;
+                                p2_misses[cx*8 + target_seg] <= 1'b1;
                                 state                <= STATE_SWAP_TO_P1;
                                 swipe_col            <= 4'd0;
                                 delay_timer          <= 8'd0;
@@ -506,7 +460,7 @@ module game_engine (
                         if (swipe_col >= 4'd8) begin
                             state <= STATE_P1_TURN;
                             cx    <= 3'd3;
-                            cy    <= 3'd3;
+                            cy    <= 3'd1;
                         end else begin
                             swipe_col <= swipe_col + 1'b1;
                         end
@@ -524,8 +478,7 @@ module game_engine (
                         p1_misses    <= 64'h0;
                         p2_misses    <= 64'h0;
                         cx           <= 3'd3;
-                        cy           <= 3'd3;
-                        rot          <= 2'd0;
+                        cy           <= 3'd1;
                         ship_id      <= 2'd0;
                         p1_health    <= 4'd0;
                         p2_health    <= 4'd0;

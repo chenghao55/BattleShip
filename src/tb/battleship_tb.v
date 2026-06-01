@@ -8,10 +8,12 @@ module battleship_tb;
     reg btn_l;
     reg btn_r;
     reg btn_c;
+    reg [7:0] sw;
     
     wire [15:0] led;
     wire [7:0] an;
     wire [7:0] seg;
+    wire [7:0] seg_left;
     
     // Instantiate top module with a small CLK_FREQ parameter for fast simulation (10kHz instead of 100MHz)
     battleship_top #(.CLK_FREQ(10000)) uut (
@@ -22,9 +24,11 @@ module battleship_tb;
         .btn_l(btn_l),
         .btn_r(btn_r),
         .btn_c(btn_c),
+        .sw(sw),
         .led(led),
         .an(an),
-        .seg(seg)
+        .seg(seg),
+        .seg_left(seg_left)
     );
     
     // Clock generation (100MHz logic: 10ns clock period)
@@ -63,6 +67,7 @@ module battleship_tb;
         btn_l = 0;
         btn_r = 0;
         btn_c = 0;
+        sw = 8'h00;
         
         // Assert reset for 100ns
         #100;
@@ -85,27 +90,23 @@ module battleship_tb;
         
         // --- PHASE 2: P1 Deploy ---
         $display("--- PHASE 2: P1 Deploy ---");
-        // P1 Ship 1 (2-cell) at cursor (3,3). Default horizontal.
+        // P1 Ship 1 (2-cell) at cursor (3,1). Default horizontal.
         press_button(4); // Place Ship 1
         $display("Placed P1 Ship 1. State: %d (Expected: 2 for P1_DEPLOY_S2)", uut.engine_inst.state);
         
         // P1 Ship 2 (3-cell) at (0,0)
-        // Move Up 3 times, Left 3 times (from starting cursor (3,3))
-        press_button(0); // Up
-        press_button(0); // Up
-        press_button(0); // Up
+        // Move Up 1 time, Left 3 times (from starting cursor (3,1))
+        press_button(0); // Up to row 0
         press_button(2); // Left
-        press_button(2); // Left
-        press_button(2); // Left
+        press_button(2);
+        press_button(2); // Left to col 0
         press_button(4); // Place Ship 2
         $display("Placed P1 Ship 2. State: %d (Expected: 3 for P1_DEPLOY_S3)", uut.engine_inst.state);
         
-        // P1 Ship 3 (L-shape) at (5,5)
-        // Move Down 2 times, Right 2 times (from starting cursor (3,3))
-        press_button(1); // Down
-        press_button(1); // Down
+        // P1 Ship 3 (L-shape) at (5,1)
+        // Move Right 2 times (from starting cursor (3,1))
         press_button(3); // Right
-        press_button(3); // Right
+        press_button(3); // Right to col 5
         press_button(4); // Place Ship 3
         $display("Placed P1 Ship 3. State: %d (Expected: 4 for P1_FLASH)", uut.engine_inst.state);
         
@@ -116,21 +117,19 @@ module battleship_tb;
         
         // --- PHASE 2: P2 Deploy ---
         $display("--- PHASE 2: P2 Deploy ---");
-        // P2 Ship 1 at (3,3)
+        // P2 Ship 1 at (3,0) vertically (sw = 8'h01)
+        sw = 8'h01; // Select vertical rotation
         press_button(4);
+        sw = 8'h00; // Reset switch to horizontal
         
-        // P2 Ship 2 at (0,0)
-        press_button(0); // Up
-        press_button(0);
-        press_button(0);
+        // P2 Ship 2 at (0,0) horizontally
+        press_button(0); // Up to row 0
         press_button(2); // Left
         press_button(2);
         press_button(2);
-        press_button(4);
+        press_button(4); // Place horizontal Ship 2
         
-        // P2 Ship 3 at (5,5)
-        press_button(1); // Down
-        press_button(1);
+        // P2 Ship 3 at (5,1)
         press_button(3); // Right
         press_button(3);
         press_button(4);
@@ -142,57 +141,49 @@ module battleship_tb;
         
         // --- PHASE 3: Turn-based Battle ---
         $display("--- PHASE 3: Turn-based Battle ---");
-        // P1's Turn: Shoot at (3,3) (Hit!)
+        // P1's Turn: Shoot at (3,1) (Hit on Ship 1!)
         press_button(4);
-        $display("P1 shot at (3,3) - HIT. P2 Health: %d (Expected: 7). State: %d (Expected: 9 for P1_TURN)", uut.p2_health, uut.engine_inst.state);
+        $display("P1 shot at (3,1) - HIT. P2 Health: %d (Expected: 7). State: %d (Expected: 9 for P1_TURN)", uut.p2_health, uut.engine_inst.state);
         
-        // P1 gets another shot: move Right to (4,3) and shoot (Hit!)
-        press_button(3); // Right to (4,3)
+        // P1 gets another shot: move Up to (3,0) and shoot (Hit on Ship 1!)
+        press_button(0); // Up to (3,0)
         press_button(4); // Shoot
-        $display("P1 shot at (4,3) - HIT. P2 Health: %d (Expected: 6). State: %d (Expected: 9 for P1_TURN)", uut.p2_health, uut.engine_inst.state);
+        $display("P1 shot at (3,0) - HIT. P2 Health: %d (Expected: 6). State: %d (Expected: 9 for P1_TURN)", uut.p2_health, uut.engine_inst.state);
         
-        // P1 gets another shot: move to (7,7) and shoot (Miss!)
-        // Cursor starts at (4,3). Move Down 4 times to row 7, Right 3 times to col 7.
-        press_button(1); // Down to row 4
-        press_button(1); // 5
-        press_button(1); // 6
-        press_button(1); // 7
-        press_button(3); // Right to col 5
+        // P1 gets another shot: move to (7,0) and shoot (Miss!)
+        // Cursor starts at (3,0). Move Right 4 times to col 7.
+        press_button(3); // Right to col 4
+        press_button(3); // 5
         press_button(3); // 6
         press_button(3); // 7
         press_button(4); // Shoot
-        $display("P1 shot at (7,7) - MISS. State: %d (Expected: 10 for SWAP_TO_P2)", uut.engine_inst.state);
+        $display("P1 shot at (7,0) - MISS. State: %d (Expected: 10 for SWAP_TO_P2)", uut.engine_inst.state);
         
         // Wait for swipe animation
         repeat (10000) @(posedge clk);
         $display("Swipe animation done. State: %d (Expected: 11 for P2_TURN)", uut.engine_inst.state);
         
-        // P2's Turn: Shoot at (7,7) (Miss!)
-        // Cursor starts at (3,3). Move Down 4 times to row 7, Right 4 times to col 7.
-        press_button(1); // Down
-        press_button(1);
-        press_button(1);
-        press_button(1);
+        // P2's Turn: Shoot at (7,0) (Miss!)
+        // Cursor starts at (3,1). Move Up 1 time to row 0, Right 4 times to col 7.
+        press_button(0); // Up to row 0
         press_button(3); // Right
         press_button(3);
         press_button(3);
         press_button(3);
         press_button(4); // Shoot
-        $display("P2 shot at (7,7) - MISS. State: %d (Expected: 12 for SWAP_TO_P1)", uut.engine_inst.state);
+        $display("P2 shot at (7,0) - MISS. State: %d (Expected: 12 for SWAP_TO_P1)", uut.engine_inst.state);
         
         // Wait for swipe animation
         repeat (10000) @(posedge clk);
         $display("Swipe animation done. State: %d (Expected: 9 for P1_TURN)", uut.engine_inst.state);
         
         // P1's Turn again! Eliminate P2's remaining ships.
-        // P2's Ship 2 is at (0,0), (1,0), (2,0)
-        // Cursor starts back at (3,3). Move Up 3 times to 0, Left 3 times to 0.
-        press_button(0); // Up
-        press_button(0);
-        press_button(0);
-        press_button(2); // Left
-        press_button(2);
-        press_button(2);
+        // P2's Ship 2 (placed horizontally) is at (0,0), (1,0), (2,0)
+        // Cursor starts back at (3,1). Move Up 1 time to 0, Left 3 times to 0.
+        press_button(0); // Up to row 0
+        press_button(2); // Left to 2
+        press_button(2); // Left to 1
+        press_button(2); // Left to 0
         
         press_button(4); // Shoot (0,0) (Hit!)
         $display("P1 shot (0,0) - HIT. P2 Health: %d (Expected: 5)", uut.p2_health);
@@ -205,31 +196,27 @@ module battleship_tb;
         press_button(4); // Shoot (2,0) (Hit!)
         $display("P1 shot (2,0) - HIT. P2 Health: %d (Expected: 3)", uut.p2_health);
         
-        // P2's Ship 3 (L-shape) is at (5,5), (6,5), (5,6)
-        // Cursor is at (2,0). Move Down 5 times to 5, Right 3 times to 5.
-        press_button(1); // Down to 1
-        press_button(1);
-        press_button(1);
-        press_button(1);
-        press_button(1); // Down to 5
+        // P2's Ship 3 (L-shape) is at (5,1), (6,1), (5,2)
+        // Cursor is at (2,0). Move Down 1 time to row 1, Right 3 times to 5.
+        press_button(1); // Down to row 1
         press_button(3); // Right to 3
-        press_button(3); // Right to 4
-        press_button(3); // Right to 5
+        press_button(3); // 4
+        press_button(3); // 5
         
-        press_button(4); // Shoot (5,5) (Hit!)
-        $display("P1 shot (5,5) - HIT. P2 Health: %d (Expected: 2)", uut.p2_health);
+        press_button(4); // Shoot (5,1) (Hit!)
+        $display("P1 shot (5,1) - HIT. P2 Health: %d (Expected: 2)", uut.p2_health);
         
-        press_button(3); // Right to (6,5)
-        press_button(4); // Shoot (6,5) (Hit!)
-        $display("P1 shot (6,5) - HIT. P2 Health: %d (Expected: 1)", uut.p2_health);
+        press_button(3); // Right to (6,1)
+        press_button(4); // Shoot (6,1) (Hit!)
+        $display("P1 shot (6,1) - HIT. P2 Health: %d (Expected: 1)", uut.p2_health);
         
-        press_button(2); // Left to (5,5)
-        press_button(1); // Down to (5,6)
-        press_button(4); // Shoot (5,6) (Hit!)
+        press_button(2); // Left to (5,1)
+        press_button(1); // Down to (5,2)
+        press_button(4); // Shoot (5,2) (Hit!)
         
         // This is the 8th hit. P2 Health should reach 0. FSM should transition to P1_WIN (state 13)
         #10;
-        $display("Final P1 shot (5,6) - HIT. P2 Health: %d (Expected: 0)", uut.p2_health);
+        $display("Final P1 shot (5,2) - HIT. P2 Health: %d (Expected: 0)", uut.p2_health);
         $display("Game state: %d (Expected: 13 for P1_WIN)", uut.engine_inst.state);
         
         // Press any key to reset back to BOOT_ANIM (state 0)
