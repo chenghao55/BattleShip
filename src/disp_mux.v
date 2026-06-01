@@ -288,22 +288,22 @@ module disp_mux (
             end
 
             STATE_P1_WIN: begin
-                // Show "- - - - L o 5 E"
+                // Show "- - - - L O S E"
                 matrix_out[7:0]   = 8'h40; // -
                 matrix_out[15:8]  = 8'h40; // -
                 matrix_out[23:16] = 8'h40; // -
                 matrix_out[31:24] = 8'h40; // -
                 matrix_out[39:32] = 8'h38; // L
-                matrix_out[47:40] = 8'h5C; // o
-                matrix_out[55:48] = 8'h6D; // 5
+                matrix_out[47:40] = 8'h3F; // O
+                matrix_out[55:48] = 8'h6D; // S (5)
                 matrix_out[63:56] = 8'h79; // E
             end
 
             STATE_P2_WIN: begin
-                // Show "L o 5 E - - - -"
+                // Show "L O S E - - - -"
                 matrix_out[7:0]   = 8'h38; // L
-                matrix_out[15:8]  = 8'h5C; // o
-                matrix_out[23:16] = 8'h6D; // 5
+                matrix_out[15:8]  = 8'h3F; // O
+                matrix_out[23:16] = 8'h6D; // S (5)
                 matrix_out[31:24] = 8'h79; // E
                 matrix_out[39:32] = 8'h40; // -
                 matrix_out[47:40] = 8'h40; // -

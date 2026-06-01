@@ -23,7 +23,7 @@ module led_displayer (
         end
     endfunction
 
-    // Assign left 8 LEDs to P1 and right 8 LEDs to P2
-    assign led[15:8] = health_to_bar(p1_health);
-    assign led[7:0]  = health_to_bar(p2_health);
+    // Assign left 8 LEDs to P2 and right 8 LEDs to P1
+    assign led[15:8] = health_to_bar(p2_health);
+    assign led[7:0]  = health_to_bar(p1_health);
 endmodule

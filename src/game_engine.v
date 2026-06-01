@@ -69,6 +69,9 @@ module game_engine (
     wire [2:0] target_seg = (rot[0] == 1'b0) ? cy : // Horizontal: A(0), G(1), D(2)
                             (rot[1] == 1'b0) ? ((cy == 3'd0) ? 3'd5 : 3'd6) : // Vertical Right: B(5), C(6)
                                                ((cy == 3'd0) ? 3'd3 : 3'd4);  // Vertical Left: F(3), E(4)
+    wire [2:0] max_cx = (state == STATE_P1_DEPLOY_S1 || state == STATE_P2_DEPLOY_S1) ? (rot[0] == 1'b0 ? 3'd6 : 3'd7) :
+                        (state == STATE_P1_DEPLOY_S2 || state == STATE_P2_DEPLOY_S2) ? 3'd5 :
+                                                                                       3'd7;
     reg [3:0] p1_health;
     reg [3:0] p2_health;
     reg [4:0] marquee_idx;
@@ -97,51 +100,101 @@ module game_engine (
     end
 
     // Combinational checks for placement validations
+    reg p1_overlap;
+    always @(*) begin
+        p1_overlap = 1'b0;
+        if (state == STATE_P1_DEPLOY_S1) begin
+            if (rot[0] == 1'b0) begin
+                p1_overlap = p1_ships[cx*8 + cy] || p1_ships[(cx+1)*8 + cy];
+            end else if (rot == 2'd1) begin
+                p1_overlap = p1_ships[cx*8 + 5] || p1_ships[cx*8 + 6];
+            end else begin
+                p1_overlap = p1_ships[cx*8 + 3] || p1_ships[cx*8 + 4];
+            end
+        end else if (state == STATE_P1_DEPLOY_S2) begin
+            p1_overlap = p1_ships[cx*8 + cy] || p1_ships[(cx+1)*8 + cy] || p1_ships[(cx+2)*8 + cy];
+        end else if (state == STATE_P1_DEPLOY_S3) begin
+            case (rot)
+                2'd0: p1_overlap = p1_ships[cx*8 + 3] || p1_ships[cx*8 + 4] || p1_ships[cx*8 + 2];
+                2'd1: p1_overlap = p1_ships[cx*8 + 0] || p1_ships[cx*8 + 5] || p1_ships[cx*8 + 6];
+                2'd2: p1_overlap = p1_ships[cx*8 + 0] || p1_ships[cx*8 + 3] || p1_ships[cx*8 + 4];
+                2'd3: p1_overlap = p1_ships[cx*8 + 5] || p1_ships[cx*8 + 6] || p1_ships[cx*8 + 2];
+            endcase
+        end
+    end
+
+    reg p2_overlap;
+    always @(*) begin
+        p2_overlap = 1'b0;
+        if (state == STATE_P2_DEPLOY_S1) begin
+            if (rot[0] == 1'b0) begin
+                p2_overlap = p2_ships[cx*8 + cy] || p2_ships[(cx+1)*8 + cy];
+            end else if (rot == 2'd1) begin
+                p2_overlap = p2_ships[cx*8 + 5] || p2_ships[cx*8 + 6];
+            end else begin
+                p2_overlap = p2_ships[cx*8 + 3] || p2_ships[cx*8 + 4];
+            end
+        end else if (state == STATE_P2_DEPLOY_S2) begin
+            p2_overlap = p2_ships[cx*8 + cy] || p2_ships[(cx+1)*8 + cy] || p2_ships[(cx+2)*8 + cy];
+        end else if (state == STATE_P2_DEPLOY_S3) begin
+            case (rot)
+                2'd0: p2_overlap = p2_ships[cx*8 + 3] || p2_ships[cx*8 + 4] || p2_ships[cx*8 + 2];
+                2'd1: p2_overlap = p2_ships[cx*8 + 0] || p2_ships[cx*8 + 5] || p2_ships[cx*8 + 6];
+                2'd2: p2_overlap = p2_ships[cx*8 + 0] || p2_ships[cx*8 + 3] || p2_ships[cx*8 + 4];
+                2'd3: p2_overlap = p2_ships[cx*8 + 5] || p2_ships[cx*8 + 6] || p2_ships[cx*8 + 2];
+            endcase
+        end
+    end
+
     reg p1_placement_valid;
     reg p2_placement_valid;
 
     always @(*) begin
         p1_placement_valid = 1'b0;
-        if (state == STATE_P1_DEPLOY_S1) begin // 2-cell
-            if (rot[0] == 1'b0) begin
-                if (cx >= 3'd1 && cx <= 3'd6 && cy <= 3'd2) begin
+        if (!p1_overlap) begin
+            if (state == STATE_P1_DEPLOY_S1) begin // 2-cell
+                if (rot[0] == 1'b0) begin
+                    if (cx >= 3'd1 && cx <= 3'd6 && cy <= 3'd2) begin
+                        p1_placement_valid = 1'b1;
+                    end
+                end else begin
+                    if (cx >= 3'd1 && cx <= 3'd7) begin
+                        p1_placement_valid = 1'b1;
+                    end
+                end
+            end else if (state == STATE_P1_DEPLOY_S2) begin // 3-cell
+                if (cx >= 3'd1 && cx <= 3'd5 && cy <= 3'd2) begin
                     p1_placement_valid = 1'b1;
                 end
-            end else begin
+            end else if (state == STATE_P1_DEPLOY_S3) begin // L-shape
                 if (cx >= 3'd1 && cx <= 3'd7) begin
                     p1_placement_valid = 1'b1;
                 end
-            end
-        end else if (state == STATE_P1_DEPLOY_S2) begin // 3-cell
-            if (cx >= 3'd1 && cx <= 3'd5 && cy <= 3'd2) begin
-                p1_placement_valid = 1'b1;
-            end
-        end else if (state == STATE_P1_DEPLOY_S3) begin // L-shape
-            if (cx >= 3'd1 && cx <= 3'd7) begin
-                p1_placement_valid = 1'b1;
             end
         end
     end
 
     always @(*) begin
         p2_placement_valid = 1'b0;
-        if (state == STATE_P2_DEPLOY_S1) begin // 2-cell
-            if (rot[0] == 1'b0) begin
-                if (cx >= 3'd1 && cx <= 3'd6 && cy <= 3'd2) begin
+        if (!p2_overlap) begin
+            if (state == STATE_P2_DEPLOY_S1) begin // 2-cell
+                if (rot[0] == 1'b0) begin
+                    if (cx >= 3'd1 && cx <= 3'd6 && cy <= 3'd2) begin
+                        p2_placement_valid = 1'b1;
+                    end
+                end else begin
+                    if (cx >= 3'd1 && cx <= 3'd7) begin
+                        p2_placement_valid = 1'b1;
+                    end
+                end
+            end else if (state == STATE_P2_DEPLOY_S2) begin // 3-cell
+                if (cx >= 3'd1 && cx <= 3'd5 && cy <= 3'd2) begin
                     p2_placement_valid = 1'b1;
                 end
-            end else begin
+            end else if (state == STATE_P2_DEPLOY_S3) begin // L-shape
                 if (cx >= 3'd1 && cx <= 3'd7) begin
                     p2_placement_valid = 1'b1;
                 end
-            end
-        end else if (state == STATE_P2_DEPLOY_S2) begin // 3-cell
-            if (cx >= 3'd1 && cx <= 3'd5 && cy <= 3'd2) begin
-                p2_placement_valid = 1'b1;
-            end
-        end else if (state == STATE_P2_DEPLOY_S3) begin // L-shape
-            if (cx >= 3'd1 && cx <= 3'd7) begin
-                p2_placement_valid = 1'b1;
             end
         end
     end
@@ -165,6 +218,7 @@ module game_engine (
             swipe_col    <= 4'd0;
             delay_timer  <= 8'd0;
         end else begin
+            if (cx > max_cx) cx <= max_cx;
             case (state)
                 STATE_BOOT_ANIM: begin
                     // Scroll text marquee
@@ -198,9 +252,9 @@ module game_engine (
                     end
                     // Navigation & orientation updates
                     if (btn_l_pulse) begin
-                        if (cx == 3'd1) cx <= 3'd7; else cx <= cx - 1'b1;
+                        if (cx <= 3'd1) cx <= max_cx; else cx <= cx - 1'b1;
                     end else if (btn_r_pulse) begin
-                        if (cx == 3'd7) cx <= 3'd1; else cx <= cx + 1'b1;
+                        if (cx >= max_cx) cx <= 3'd1; else cx <= cx + 1'b1;
                     end else if (btn_u_pulse) begin
                         if ((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) cy <= 3'd0;
                         else if (cy == 3'd0) cy <= 3'd2;
@@ -279,9 +333,9 @@ module game_engine (
                     end
                     // Navigation & orientation updates
                     if (btn_l_pulse) begin
-                        if (cx == 3'd1) cx <= 3'd7; else cx <= cx - 1'b1;
+                        if (cx <= 3'd1) cx <= max_cx; else cx <= cx - 1'b1;
                     end else if (btn_r_pulse) begin
-                        if (cx == 3'd7) cx <= 3'd1; else cx <= cx + 1'b1;
+                        if (cx >= max_cx) cx <= 3'd1; else cx <= cx + 1'b1;
                     end else if (btn_u_pulse) begin
                         if ((ship_id == 2'd0 && rot[0] == 1'b1) || (ship_id == 2'd2)) cy <= 3'd0;
                         else if (cy == 3'd0) cy <= 3'd2;
@@ -364,9 +418,9 @@ module game_engine (
                     end
                     // Move aiming cursor
                     if (btn_l_pulse) begin
-                        if (cx == 3'd1) cx <= 3'd7; else cx <= cx - 1'b1;
+                        if (cx <= 3'd1) cx <= max_cx; else cx <= cx - 1'b1;
                     end else if (btn_r_pulse) begin
-                        if (cx == 3'd7) cx <= 3'd1; else cx <= cx + 1'b1;
+                        if (cx >= max_cx) cx <= 3'd1; else cx <= cx + 1'b1;
                     end
                     else if (btn_u_pulse) begin
                         if (rot[0] == 1'b1) begin
@@ -426,9 +480,9 @@ module game_engine (
                     end
                     // Move aiming cursor
                     if (btn_l_pulse) begin
-                        if (cx == 3'd1) cx <= 3'd7; else cx <= cx - 1'b1;
+                        if (cx <= 3'd1) cx <= max_cx; else cx <= cx - 1'b1;
                     end else if (btn_r_pulse) begin
-                        if (cx == 3'd7) cx <= 3'd1; else cx <= cx + 1'b1;
+                        if (cx >= max_cx) cx <= 3'd1; else cx <= cx + 1'b1;
                     end
                     else if (btn_u_pulse) begin
                         if (rot[0] == 1'b1) begin
