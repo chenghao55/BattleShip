@@ -126,3 +126,24 @@ graph TD
     style DispMUX fill:#69f,stroke:#333,stroke-width:2px
     style BoardRegs fill:#fff,stroke:#333
 ```
+
+# 🛠️ 顯示技術詳解 (8x8 棋盤映射)
+
+由於七段顯示器只有 7 個筆劃段（A-G）外加小數點（DP），我們定義了以下對應關係將每一列（每個顯示器）的 8 格像素點與硬體段碼綁定：
+
+```
+       [A / Row 0]
+       -----------
+      |           |
+[F /  |           | [B /
+Row 3]|           | Row 5]
+      |           |
+       [G / Row 1]
+       -----------
+      |           |
+[E /  |           | [C /
+Row 4]|           | Row 6]
+      |           |
+       -----------  . [DP / Row 7]
+       [D / Row 2]
+```
