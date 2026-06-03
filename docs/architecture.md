@@ -14,7 +14,7 @@ graph TD
         P1_Deploy --> P1_Move{上下左右?}
         P1_Move -- 移動 --> P1_Grid[棋盤 LED 閃爍游標移動]
         P1_Grid --> P1_Move
-        P1_Move -- 中心按鈕 --> P1_Place[放置 1格*3/2格*2/L型/ㄈ/3格 船艦]
+        P1_Move -- 中心按鈕 --> P1_Place[放置 1格*4/直2格 橫2格 船艦]
         P1_Place --> P1_Check{3台船皆佈署完畢?}
         P1_Check -- No --> P1_Move
         

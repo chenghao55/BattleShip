@@ -69,3 +69,11 @@ set_property -dict { PACKAGE_PIN R2     IOSTANDARD LVCMOS33 } [get_ports { sw[4]
 set_property -dict { PACKAGE_PIN M4     IOSTANDARD LVCMOS33 } [get_ports { sw[5] }]; # SW5
 set_property -dict { PACKAGE_PIN N4     IOSTANDARD LVCMOS33 } [get_ports { sw[6] }]; # SW6
 set_property -dict { PACKAGE_PIN R1     IOSTANDARD LVCMOS33 } [get_ports { sw[7] }]; # SW7
+
+## SPI Flash Configuration Settings for Booting
+set_property CFGBVS VCCO [current_design]
+set_property CONFIG_VOLTAGE 3.3 [current_design]
+set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
+set_property BITSTREAM.CONFIG.SPI_BUSWIDTH 4 [current_design]
+set_property BITSTREAM.CONFIG.CONFIGRATE 33 [current_design]
+set_property CONFIG_MODE SPIx4 [current_design]
