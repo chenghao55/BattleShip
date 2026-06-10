@@ -10,7 +10,7 @@ Instead of using an LED matrix, this project creatively transforms the onboard *
 
 watch the video:
 
-[▶ Demo Video](https://demo-link)
+[▶ Demo Video](https://youtu.be/GprAOQXOo3Q?si=1mC6frVmxaZFiX1k)
 
 ---
 
